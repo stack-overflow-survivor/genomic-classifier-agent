@@ -12,110 +12,66 @@ short_description: AI genomic variant ACMG classification system
 python_version: "3.10"
 ---
 
-# 🧬 Genomic Variant Clinical Significance Classifier
+# Genomic Variant Clinical Classifier
 
-> 🔗 **[Live n8n Workflow](https://aravind5.app.n8n.cloud/workflow/gP95wBIukRTN7rKM)**
+Classifies genomic variants with ACMG criteria using ClinVar and gnomAD data in an n8n agent.
 
-An n8n-powered clinical genomics automation agent that receives VCF files from sequencing labs via webhook, parses variants, queries ClinVar and gnomAD for population and clinical data, applies ACMG/AMP 2015 classification criteria using GPT-4o-mini, and delivers physician and genetic counselor reports within minutes of sequencing completion.
+**Status:** Working prototype | **Stack:** Python, Gradio, n8n | **Run:** `python app.py`
+
+[What It Does](#what-it-does) · [Workflow Architecture](#workflow-architecture) · [Classification Tiers](#classification-tiers) · [Project Structure](#project-structure)
 
 ## What It Does
 
-The agent triggers on every new VCF submission and automatically:
+* **Variant intake**: Receives VCF data and case metadata by webhook
+* **Evidence lookup**: Queries ClinVar for known classifications and gnomAD for population allele frequencies
+* **ACMG review**: Uses GPT 4o mini to apply ACMG criteria codes per variant
+* **Report routing**: Alerts a genetic counselor on pathogenic findings and sends the physician a full report
 
-1. **Receives VCF file via webhook** — patient metadata, panel type, lab accession, and raw variant data
-2. **Parses VCF variants** — extracts chromosome, position, ref/alt alleles, zygosity, consequence, and allele frequency
-3. **Queries ClinVar** — retrieves existing clinical significance classifications for known variants
-4. **Queries gnomAD** — pulls population allele frequencies from 730,000+ exomes and genomes
-5. **Applies ACMG criteria** — GPT-4o-mini evaluates PVS1, PS1–4, PM1–6, PP1–5, BA1, BS1–4, BP1–7 per variant
-6. **Routes by pathogenicity** — Pathogenic and Likely Pathogenic findings trigger urgent counselor alert
-7. **Delivers clinical reports** — physician report with full interpretation for all classification tiers
+## Workflow Architecture
 
-## n8n Workflow Architecture
+The n8n workflow parses variants from a submitted VCF file, gathers ClinVar and gnomAD evidence, and routes reports by pathogenicity. The Gradio app is the demo interface for the same classification flow.
 
 ```mermaid
 flowchart TD
-    A[Webhook Trigger\nVCF File from Lab] --> B[Extract Case Data\nPatient + Metadata]
-    B --> C[Parse VCF Variants\nCode Node]
-    C --> D[Query ClinVar\nNCBI eUtils API]
-    D --> E[Query gnomAD\nPopulation Frequencies]
-    E --> F[ACMG Variant Classification\nGPT-4o-mini]
-    F --> G[Extract Classification Results\nSet Node]
-    G --> H{Pathogenic\nFindings?}
-    H -->|YES| I[URGENT Alert\nGenetic Counselor - Gmail]
-    I --> J[Email Physician\nFull Genomic Report]
-    H -->|NO| K[Email Physician\nRoutine Report]
+    A[Webhook Trigger] --> B[Extract Case Data]
+    B --> C[Parse VCF Variants]
+    C --> D[Query ClinVar]
+    D --> E[Query gnomAD]
+    E --> F[Apply ACMG Criteria]
+    F --> G{Pathogenic Findings}
+    G -->|YES| H[Alert Genetic Counselor]
+    H --> I[Email Physician Report]
+    G -->|NO| J[Email Routine Report]
 ```
 
-## Setup Instructions
+## Classification Tiers
 
-### 1. Clone or fork this Space
+| Class | Basis | Action |
+| --- | --- | --- |
+| Pathogenic | Strong pathogenic criteria met | Genetic counseling and management |
+| Likely pathogenic | Moderate pathogenic criteria met | Genetic counseling and family screening |
+| Uncertain significance | Insufficient evidence | Document and review as evidence grows |
+| Likely benign | Supporting benign criteria | No clinical action |
+| Benign | Strong benign evidence | Document and close |
 
-```bash
-git clone https://huggingface.co/spaces/Darkweb007/genomic-classifier-agent
-cd genomic-classifier-agent
+This app is for research and demonstration only. Output must not be used for clinical decision making without review by a board certified clinical molecular geneticist.
+
+## Setup
+
+* **Install**: Run `pip install -r requirements.txt`
+* **Secret**: Add `OPENAI_API_KEY` in the Hugging Face Space settings for the live tab
+* **Workflow**: Set physician and counselor email addresses and Gmail credentials in n8n
+* **Run locally**: Run `python app.py`
+
+## Project Structure
+
+```text
+genomic-classifier-agent/
+  app.py
+  requirements.txt
+  README.md
 ```
 
-### 2. Install dependencies
+Built by Aravind Kumar. More systems at github.com/stack-overflow-survivor
 
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Configure Secrets
-
-In your Hugging Face Space settings, add the following secret:
-
-| Secret Name | Description | Required |
-|---|---|---|
-| `OPENAI_API_KEY` | OpenAI API key for GPT-4o-mini | Yes (for Tab 2) |
-
-Navigate to: **Space Settings → Variables and Secrets → New Secret**
-
-### 4. Run locally
-
-```bash
-python app.py
-```
-
-### 5. Deploy to HF Spaces
-
-Push to your Space repository — it will build and deploy automatically.
-
-## n8n Integration
-
-To connect this UI to a real n8n workflow:
-
-1. Open the live n8n workflow linked above
-2. Copy the webhook URL from the trigger node
-3. Configure your LIMS or sequencing pipeline to POST VCF data to this webhook
-4. Set physician and genetic counselor email addresses in the Gmail nodes
-5. Add Gmail OAuth2 credentials
-6. Activate the workflow — it processes each submission automatically
-
-## Supported Systems
-
-| System | Action |
-|---|---|
-| LIMS / Sequencing Pipeline | VCF submission via webhook POST |
-| ClinVar (NCBI eUtils) | Clinical significance for known variants |
-| gnomAD (Broad Institute) | Population allele frequencies (v4) |
-| Gmail | Urgent counselor alert + physician clinical report |
-| OpenAI GPT-4o-mini | ACMG/AMP criteria application and clinical interpretation |
-
-## ACMG Classification Tiers
-
-| Class | Criteria | Clinical Action |
-|---|---|---|
-| 🔴 Pathogenic | PVS1 + strong OR multiple moderate | Immediate genetic counseling + management |
-| 🟠 Likely Pathogenic | PVS1 + moderate OR supporting criteria | Genetic counseling + family screening |
-| 🟡 VUS | Insufficient evidence | Document, reclassify as evidence emerges |
-| 🔵 Likely Benign | Supporting benign criteria | No clinical action required |
-| 🟢 Benign | BA1 OR strong benign evidence | Document and close |
-
-## Disclaimer
-
-This application is for **research and demonstration purposes only**. Classifications generated by this tool must not be used for clinical decision-making without review by a board-certified clinical molecular geneticist. Always comply with applicable laboratory regulations (CLIA, CAP) and institutional policies.
-
-## License
-
-MIT
+Part of a public AI engineering portfolio covering serving, agents, retrieval, and evaluation.

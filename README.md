@@ -1,17 +1,3 @@
----
-title: Genomic Variant Clinical Classifier
-emoji: 🧬
-colorFrom: purple
-colorTo: indigo
-sdk: gradio
-sdk_version: 5.9.1
-app_file: app.py
-pinned: false
-license: mit
-short_description: AI genomic variant ACMG classification system
-python_version: "3.10"
----
-
 # Genomic Variant Clinical Classifier
 
 Classifies genomic variants with ACMG criteria using ClinVar and gnomAD data in an n8n agent.
